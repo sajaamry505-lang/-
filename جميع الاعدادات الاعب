@@ -1,0 +1,164 @@
+-- يوضع هذا السكربت في StarterPlayer > StarterPlayerScripts
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+
+-- إعدادات الجري اللامحدود
+local WALK_SPEED = 16
+local SPRINT_SPEED = 26
+local isSprinting = false
+
+-- إعدادات الكشاف
+local flashlightOn = false
+local flashlightPart = nil
+local spotLight = nil
+
+-- قائمة رسائل الرعب باللغة العربية
+local creepyMessages = {
+	"القرية لا تظهر على الخرائط... لكنها تعرف اسمك.",
+	"لا تلتفت خلفك... الخطوات ليست من أصدقائك.",
+	"لماذا ينادي أحدهم باسمك من الظلام؟",
+	"هذا الباب لم يكن هنا عندما دخلت أول مرة.",
+	"السماعات تكشف ما لا تراه العيون... استمع جيداً."
+}
+
+-- إنشاء واجهة رسائل عربية بسيطة على شاشة اللاعب
+local playerGui = player:WaitForChild("PlayerGui")
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CreepyArabicGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local messageLabel = Instance.new("TextLabel")
+messageLabel.Size = UDim2.new(0.7, 0, 0.1, 0)
+messageLabel.Position = UDim2.new(0.15, 0, 0.78, 0)
+messageLabel.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+messageLabel.BackgroundTransparency = 0.25
+messageLabel.TextColor3 = Color3.fromRGB(235, 225, 225)
+messageLabel.TextScaled = true
+messageLabel.Font = Enum.Font.GothamBold
+messageLabel.Text = ""
+messageLabel.Visible = false
+messageLabel.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = messageLabel
+
+-- إعداد أصوات الرعب (ضع معرفات SoundId الخاصة بك داخل Roblox Studio)
+local clickSound = Instance.new("Sound")
+clickSound.Name = "FlashlightClickSound"
+clickSound.SoundId = "rbxassetid://0" -- ضع رقم صوت نقرة الكشاف هنا
+clickSound.Volume = 0.7
+clickSound.Parent = SoundService
+
+local horrorSound = Instance.new("Sound")
+horrorSound.Name = "HorrorAlertSound"
+horrorSound.SoundId = "rbxassetid://0" -- ضع رقم صوت همس أو رعب هنا
+horrorSound.Volume = 1
+horrorSound.Parent = SoundService
+
+-- دالة إظهار رسالة عربية مع صوت رعب
+local messageToken = 0
+local function showCreepyMessage(text, playHorror)
+	messageToken += 1
+	local currentToken = messageToken
+
+	messageLabel.Text = text
+	messageLabel.Visible = true
+
+	if playHorror and horrorSound.SoundId ~= "rbxassetid://0" then
+		horrorSound:Play()
+	end
+
+	task.delay(4, function()
+		if messageToken == currentToken then
+			messageLabel.Visible = false
+		end
+	end)
+end
+
+-- ربط الكشاف بشخصية اللاعب
+local function setupCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	local rootPart = character:WaitForChild("HumanoidRootPart")
+
+	humanoid.WalkSpeed = isSprinting and SPRINT_SPEED or WALK_SPEED
+
+	flashlightPart = Instance.new("Part")
+	flashlightPart.Name = "PlayerFlashlight"
+	flashlightPart.Size = Vector3.new(0.4, 0.4, 1)
+	flashlightPart.Transparency = 1
+	flashlightPart.CanCollide = false
+	flashlightPart.Massless = true
+	flashlightPart.Parent = character
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = rootPart
+	weld.Part1 = flashlightPart
+	weld.Parent = flashlightPart
+	flashlightPart.CFrame = rootPart.CFrame * CFrame.new(0.8, 0.8, -1.2)
+
+	spotLight = Instance.new("SpotLight")
+	spotLight.Enabled = flashlightOn
+	spotLight.Brightness = 4
+	spotLight.Range = 38
+	spotLight.Angle = 55
+	spotLight.Shadows = true
+	spotLight.Color = Color3.fromRGB(255, 244, 214)
+	spotLight.Parent = flashlightPart
+
+	humanoid.Died:Connect(function()
+		isSprinting = false
+	end)
+end
+
+if player.Character then
+	setupCharacter(player.Character)
+end
+player.CharacterAdded:Connect(setupCharacter)
+
+-- التحكم بالجري (Shift) والكشاف (F)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+
+	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+		isSprinting = true
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = SPRINT_SPEED
+		end
+	elseif input.KeyCode == Enum.KeyCode.F then
+		flashlightOn = not flashlightOn
+		if spotLight then
+			spotLight.Enabled = flashlightOn
+		end
+		if clickSound.SoundId ~= "rbxassetid://0" then
+			clickSound:Play()
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+		isSprinting = false
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = WALK_SPEED
+		end
+	end
+end)
+
+-- تشغيل رسائل رعب عربية بشكل دوري مع صوت
+task.spawn(function()
+	task.wait(12)
+	while true do
+		local randomMsg = creepyMessages[math.random(1, #creepyMessages)]
+		showCreepyMessage(randomMsg, true)
+		task.wait(math.random(25, 45))
+	end
+end)
