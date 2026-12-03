@@ -1,0 +1,36 @@
+local Players = game:GetService("Players")
+
+local zonePart = script.Parent -- ضع السكربت داخل جزء (Part) يمثل حدود المنطقة
+local lanternLight = zonePart:FindFirstChild("LanternLight", true) -- SpotLight أو PointLight اختياري
+local zoneSound = zonePart:FindFirstChildOfClass("Sound") -- صوت اختياري عند الدخول
+local hintText = "القرية تعرف خطواتك منذ أن عبرت البوابة..."
+
+local cooldown = false
+
+zonePart.Touched:Connect(function(hit)
+	if cooldown then return end
+
+	local character = hit.Parent
+	local player = Players:GetPlayerFromCharacter(character)
+	if not player then return end
+
+	cooldown = true
+
+	if zoneSound then
+		zoneSound:Play()
+	end
+
+	if lanternLight then
+		for _ = 1, 3 do
+			lanternLight.Enabled = false
+			task.wait(0.12)
+			lanternLight.Enabled = true
+			task.wait(0.12)
+		end
+	end
+
+	print("[" .. player.Name .. "] " .. hintText)
+
+	task.wait(5)
+	cooldown = false
+end)
